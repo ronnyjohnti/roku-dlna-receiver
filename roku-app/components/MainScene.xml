@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="MainScene" extends="Scene">
+  <interface>
+    <field id="launchParams" type="assocarray" onChange="onLaunchParamsChanged" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
+  <children>
+    <Rectangle width="1920" height="1080" color="0x0B1120FF" />
+    <Video id="video" width="1920" height="1080" translation="[0, 0]" enableUI="true" />
+
+    <Rectangle id="overlayBg" width="1920" height="1080" color="0x0B1120EE" visible="true">
+      <Rectangle width="1360" height="440" translation="[280, 320]" color="0x111827FF">
+        <Rectangle width="1360" height="6" translation="[0, 0]" color="0x3B82F6FF" />
+        <Label
+          id="titleLabel"
+          width="1240"
+          height="70"
+          translation="[60, 48]"
+          horizAlign="center"
+          text="Roku DLNA Receiver"
+          color="0xF9FAFBFF"
+          font="font:LargeBoldSystemFont"
+        />
+        <Label
+          id="statusLabel"
+          width="1240"
+          height="110"
+          translation="[60, 140]"
+          horizAlign="center"
+          vertAlign="center"
+          wrap="true"
+          text="Iniciando receptor DLNA..."
+          color="0x93C5FDFF"
+          font="font:MediumSystemFont"
+        />
+        <Label
+          id="infoLabel"
+          width="1240"
+          height="90"
+          translation="[60, 268]"
+          horizAlign="center"
+          vertAlign="center"
+          wrap="true"
+          text="Mantenha este app aberto para aparecer como receptor DLNA na rede local."
+          color="0x9CA3AFFF"
+          font="font:SmallSystemFont"
+        />
+        <Label
+          id="hintLabel"
+          width="1240"
+          height="44"
+          translation="[60, 366]"
+          horizAlign="center"
+          text="OK: Pausar/Retomar  |  Esquerda/Direita: ±10s  |  Voltar: Parar vídeo"
+          color="0x6B7280FF"
+          font="font:SmallestSystemFont"
+        />
+      </Rectangle>
+    </Rectangle>
+  </children>
+</component>

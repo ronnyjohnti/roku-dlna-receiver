@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="DlnaServerTask" extends="Task">
+  <interface>
+    <field id="friendlyName" type="string" value="Roku TV (DLNA)" />
+    <field id="listenPort" type="integer" value="8200" />
+    <field id="stopRequested" type="boolean" value="false" />
+    <field id="serverStatus" type="string" value="" />
+    <field id="lastEventText" type="string" value="" />
+    <field id="mediaCommand" type="assocarray" />
+    <field id="playerState" type="assocarray" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/DlnaXml.brs" />
+  <script type="text/brightscript" uri="pkg:/components/DlnaServerTask.brs" />
+</component>

@@ -1,0 +1,178 @@
+# Roku DLNA Receiver
+
+Standalone **UPnP / DLNA MediaRenderer (DMR)** built natively in **BrightScript + SceneGraph** for Roku OS devices — no companion PC, server, or bridge required.
+
+While the app is open on screen, your Roku TV announces itself on the local network via SSDP so DLNA-compatible media apps (such as Web Video Caster, BubbleUPnP, Kodi, or any custom UPnP control point) can cast non-DRM HTTP/HTTPS video streams directly to the native Roku `<Video>` player.
+
+> **Important limitation:** Roku OS does not allow third-party apps to run background services. The TV is discoverable as a DLNA renderer only while this app is open in the foreground.
+
+## Features
+
+- **Native SSDP discovery** (`roDataGramSocket` on UDP `1900`, multicast `239.255.255.250`) responding to `M-SEARCH` and sending periodic `ssdp:alive` / `ssdp:byebye` announcements.
+- **Embedded HTTP/SOAP server** (`roStreamSocket` on TCP `8200`) implementing:
+  - `AVTransport:1` (`SetAVTransportURI`, `Play`, `Pause`, `Stop`, `Seek`, `GetTransportInfo`, `GetPositionInfo`, `GetMediaInfo`)
+  - `RenderingControl:1` (`GetVolume`, `SetVolume`, `GetMute`, `SetMute`)
+  - `ConnectionManager:1` (`GetProtocolInfo`, `GetCurrentConnectionIDs`, `GetCurrentConnectionInfo`)
+  - Minimal event subscription stub (`SUBSCRIBE` / `UNSUBSCRIBE` on `/event/*`)
+  - Status endpoint (`GET /status`)
+- **Subtitle extraction** from DIDL-Lite metadata when direct `.srt` / `.vtt` URLs are provided.
+- **Automatic format detection** (`hls`, `dash`, `mp4`, `mkv`, `ism`).
+- **ECP / deep link input support** (`supports_input_launch=1` + `roInput`) so an external bridge can also launch or push media via `POST /launch/<app_id>?url=...` or `POST /input?url=...`.
+- **Clean shutdown** sending `ssdp:byebye` and closing all sockets when exiting via the `Back` key.
+- **Zero external dependencies** (packaging script uses Python standard library only).
+
+## Compatibility & Limitations
+
+- **DRM-protected services are not supported:** official streaming apps (Netflix, Prime Video, Disney+, etc.) do not expose DLNA casting due to DRM restrictions.
+- **Supported codecs:** limited to what the Roku hardware decoder supports natively (typically H.264/HEVC, AAC, MP4, HLS `.m3u8`, DASH `.mpd`).
+- **Protected streams:** if a media source requires custom `Referer` / `User-Agent` headers or IP binding, enable routing/proxying on the casting app (e.g., *"Route video through phone"* in Web Video Caster) or place an HTTP proxy on your LAN.
+- **Local network only:** designed exclusively for trusted home LANs; do not expose port `8200` to the internet.
+
+## Project Structure
+
+```text
+roku-dlna-receiver/
+├── roku-app/
+│   ├── manifest
+│   ├── source/
+│   │   └── main.brs              # Entry point (screen lifecycle + roInput)
+│   ├── components/
+│   │   ├── MainScene.xml         # Fullscreen Video + waiting/error overlay
+│   │   ├── MainScene.brs         # Playback state machine & remote controls
+│   │   ├── DlnaServerTask.xml    # Background Task interface
+│   │   ├── DlnaServerTask.brs    # SSDP multicast + HTTP/SOAP server loop
+│   │   └── DlnaXml.brs           # UPnP XML/SCPD builders & SOAP helpers
+│   └── images/                   # Focus icons & splash screens (HD/SD)
+├── scripts/
+│   └── package-roku.py           # Generates artwork & builds dist zip
+├── LICENSE
+└── README.md
+```
+
+## Quick Start (Developer Mode / Sideload)
+
+### 1. Enable Developer Mode on Roku
+
+On your Roku remote, press:
+`Home ×3, Up ×2, Right, Left, Right, Left, Right`
+
+Follow the on-screen instructions to set a developer password and note the TV's local IP address (e.g., `192.168.1.50`).
+
+### 2. Package the app
+
+```bash
+python3 scripts/package-roku.py
+```
+
+This creates `dist/roku-dlna-receiver.zip`. (To regenerate the PNG artwork from scratch, pass `--force-assets`.)
+
+### 3. Sideload onto the TV
+
+**Via browser:** open `http://<ROKU_IP>`, sign in as `rokudev` with your developer password, upload `dist/roku-dlna-receiver.zip`, and click **Install**.
+
+**Via `curl`:**
+
+```bash
+curl --digest -u rokudev:<DEV_PASSWORD> \
+  -F "mysubmit=Replace" \
+  -F "archive=@dist/roku-dlna-receiver.zip" \
+  http://<ROKU_IP>/plugin_install
+```
+
+Once installed, the app opens automatically showing:
+`Pronto! Visível como "Roku TV (DLNA)" (<ROKU_IP>:8200)`
+
+## Publishing as a Roku Beta Channel
+
+A **Beta Channel** lets you install the app permanently on your Roku (or share it via an invite code) without occupying the single Developer Mode sideload slot and without going through public Store certification.
+
+### 1. Generate a signing key on your Roku
+
+1. Connect via telnet to the Roku developer console (port `8080`):
+   ```bash
+   telnet <ROKU_IP> 8080
+   ```
+2. Run:
+   ```text
+   genkey
+   ```
+3. Save the displayed **password** and **Dev ID** securely. Never commit signing keys or passwords to Git.
+
+### 2. Create the signed `.pkg`
+
+1. With the app already sideloaded on the TV, open `http://<ROKU_IP>/plugin_package` (log in as `rokudev`).
+2. Enter your **App Name**, **Version**, and the `genkey` password.
+3. Click **Package** and download the generated `.pkg` file.
+
+### 3. Upload to the Roku Developer Dashboard
+
+1. Sign in at [developer.roku.com](https://developer.roku.com/) and open **Manage My Channels**.
+2. Create a new **Beta Channel** (Public Store certification is **not** required for Beta Channels).
+3. Complete the channel metadata and upload your signed `.pkg` file.
+4. Copy the generated **access code** and add the channel to your Roku account at `https://my.roku.com/add/<ACCESS_CODE>`.
+5. On the TV, go to **Settings → System → System update → Check now** to install it.
+
+> **Note:** Beta Channels are intended for private testing and personal use. If you ever submit to the public Roku Streaming Store, additional certification requirements apply (e.g., store artwork/metadata, privacy policy URL, `roAppMemoryMonitor` compliance, and deep-linking review if `supports_input_launch=1` is enabled).
+
+## Remote Controls
+
+| Key | Action |
+| --- | --- |
+| `OK` / `Play` | Pause or resume playback |
+| `Left` / `Right` | Seek backward / forward 10 seconds |
+| `Back` | Stop playback and return to waiting screen (press again to exit) |
+
+## Endpoints
+
+| Endpoint | Method | Purpose |
+| --- | --- | --- |
+| `/description.xml` | `GET` | UPnP `MediaRenderer:1` device description |
+| `/scpd/avtransport.xml` | `GET` | `AVTransport:1` SCPD |
+| `/scpd/renderingcontrol.xml` | `GET` | `RenderingControl:1` SCPD |
+| `/scpd/connectionmanager.xml` | `GET` | `ConnectionManager:1` SCPD |
+| `/control/avtransport` | `POST` | SOAP transport actions |
+| `/control/renderingcontrol` | `POST` | SOAP volume/mute actions |
+| `/control/connectionmanager` | `POST` | SOAP protocol/connection info |
+| `/event/*` | `SUBSCRIBE` / `UNSUBSCRIBE` | Event subscription stub |
+| `/status` | `GET` | Current playback state as JSON |
+
+## ECP / External Bridge Integration
+
+Because `supports_input_launch=1` is enabled, you can also push a stream directly over Roku's local External Control Protocol (port `8060`):
+
+```bash
+# Cold launch (replace `dev` with the channel ID if installed as a Beta Channel)
+curl -X POST "http://<ROKU_IP>:8060/launch/dev?url=https%3A%2F%2Fexample.com%2Fvideo.mp4&format=mp4&title=Demo"
+
+# Send new video while the app is already open
+curl -X POST "http://<ROKU_IP>:8060/input?url=https%3A%2F%2Fexample.com%2Fvideo.mp4&format=mp4"
+```
+
+Supported query parameters: `url` (required), `format` (`hls`, `mp4`, `mkv`, `dash`, `ism`), `title`, `subtitle`.
+
+## Troubleshooting
+
+- **TV does not appear in casting app:**
+  - Confirm the Roku TV and casting device are on the same LAN/subnet and that router **AP/Client Isolation** is disabled.
+  - Check the BrightScript debug console on port `8085`: you should see:
+    `[DLNA-STANDALONE] udpBindOk=true joinedMcast=true status= 0`
+  - Verify `http://<ROKU_IP>:8200/description.xml` opens from another device on the same network.
+- **Video loads then fails immediately:**
+  - Check the error code displayed on the TV screen or via port `8085`.
+  - Confirm the stream URL uses a Roku-compatible codec/container and does not require hidden browser cookies or custom headers.
+- **Debug logs:**
+  ```bash
+  nc <ROKU_IP> 8085
+  ```
+  (Or any telnet client on port `8085`.)
+
+## Implementation Notes
+
+- BrightScript's `roDataGramSocket.JoinGroup()` requires an `roSocketAddress` object (not a plain IP string).
+- All sockets run inside a SceneGraph `<Task>` node as required by Roku OS.
+- Local variables avoid colliding with BrightScript builtin function names (e.g., `curPos` instead of `pos`).
+- HTTP bodies over `256 KiB` are rejected with `413 Payload Too Large` to keep memory usage bounded.
+
+## License
+
+[MIT](LICENSE)
