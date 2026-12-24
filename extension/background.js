@@ -11,12 +11,27 @@ const pendingHeaders = new Map();
 function detectFormat(url, contentType = "") {
   const lowerUrl = (url || "").toLowerCase();
   const lowerMime = (contentType || "").toLowerCase();
-  if (lowerUrl.includes(".m3u8") || lowerMime.includes("mpegurl")) return "hls";
-  if (lowerUrl.includes(".mpd") || lowerMime.includes("dash+xml")) return "dash";
-  if (lowerUrl.includes(".mp4") || lowerUrl.includes(".m4v") || lowerUrl.includes(".mov") || lowerMime.includes("video/mp4")) return "mp4";
+  if (lowerUrl.includes(".m3u8") || lowerUrl.includes("/hls/") || lowerMime.includes("mpegurl")) return "hls";
+  if (lowerUrl.includes(".mpd") || lowerUrl.includes("dash%2bxml") || lowerMime.includes("dash+xml")) return "dash";
+  if (
+    lowerUrl.includes(".mp4") ||
+    lowerUrl.includes(".m4v") ||
+    lowerUrl.includes(".mov") ||
+    lowerUrl.includes("mime=video/mp4") ||
+    lowerUrl.includes("mime=video%2fmp4") ||
+    lowerUrl.includes("videoplayback") ||
+    lowerMime.includes("video/mp4")
+  ) {
+    return "mp4";
+  }
   if (lowerUrl.includes(".mkv") || lowerMime.includes("matroska")) return "mkv";
   if (lowerUrl.includes(".webm") || lowerMime.includes("webm")) return "webm";
   return "";
+}
+
+function isGenericTitle(title) {
+  const t = String(title || "").trim().toLowerCase();
+  return !t || t === "youtube" || t === "video" || t === "player" || t === "embed";
 }
 
 function getHeaderValue(headers, targetName) {
@@ -236,9 +251,14 @@ async function handleMessage(msg, sender) {
     case "castToRoku": {
       const settings = await getSettings();
       if (!settings.rokuIp) return { ok: false, error: "Configure o IP da Roku primeiro." };
+      const tabTitle = sender && sender.tab && sender.tab.title ? sender.tab.title : "";
+      const resolvedTitle =
+        msg.isTopFrame === false || isGenericTitle(msg.title)
+          ? tabTitle || msg.title || ""
+          : msg.title || tabTitle || "";
       const payload = {
         url: msg.url,
-        title: msg.title || "",
+        title: resolvedTitle,
         format: msg.format || detectFormat(msg.url),
         subtitle: msg.subtitle || "",
         referer: msg.referer || "",

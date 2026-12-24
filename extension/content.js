@@ -10,6 +10,8 @@
   let overlayEnabled = true;
   let rafId = null;
   let lastLocalStream = null;
+  let lastCastAt = 0;
+  let castInFlight = false;
   const trackedVideos = new Map(); // video -> { host, btn, toast, hideTimer }
 
   function isFullscreen() {
@@ -32,10 +34,19 @@
 
   function detectFormat(url) {
     const lower = (url || "").toLowerCase();
-    if (lower.includes(".m3u8") || lower.includes("mpegurl")) return "hls";
-    if (lower.includes(".mpd")) return "dash";
-    if (lower.includes(".mp4") || lower.includes(".m4v") || lower.includes(".mov")) return "mp4";
-    if (lower.includes(".mkv")) return "mkv";
+    if (lower.includes(".m3u8") || lower.includes("mpegurl") || lower.includes("/hls/")) return "hls";
+    if (lower.includes(".mpd") || lower.includes("dash+xml") || lower.includes("dash%2bxml")) return "dash";
+    if (
+      lower.includes(".mp4") ||
+      lower.includes(".m4v") ||
+      lower.includes(".mov") ||
+      lower.includes("mime=video/mp4") ||
+      lower.includes("mime=video%2fmp4") ||
+      lower.includes("videoplayback")
+    ) {
+      return "mp4";
+    }
+    if (lower.includes(".mkv") || lower.includes("matroska")) return "mkv";
     if (lower.includes(".webm")) return "webm";
     return "";
   }
@@ -101,6 +112,10 @@
   }
 
   async function handleCastClick(video, entry) {
+    const now = Date.now();
+    if (castInFlight || now - lastCastAt < 1500) return;
+    castInFlight = true;
+    lastCastAt = now;
     entry.btn.disabled = true;
     showToast(entry, "Buscando stream...", false);
 
@@ -132,7 +147,8 @@
         type: "castToRoku",
         url: target.url,
         format: target.format || detectFormat(target.url),
-        title: document.title || target.title || "",
+        title: window === window.top ? document.title || target.title || "" : "",
+        isTopFrame: window === window.top,
         referer: target.referer || location.href,
         userAgent: target.userAgent || navigator.userAgent,
       });
@@ -143,6 +159,7 @@
         showToast(entry, (castRes && castRes.error) || "Erro ao transmitir.", true);
       }
     } finally {
+      castInFlight = false;
       entry.btn.disabled = false;
     }
   }

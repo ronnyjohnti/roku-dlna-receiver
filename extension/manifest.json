@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Roku DLNA Receiver Cast",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Detect HTTP/HLS/MP4/DASH video streams on the current tab (via webRequest, DOM, and fetch/XHR hooks) and cast them directly to Roku DLNA Receiver with an inline Cast button.",
   "permissions": [
     "webRequest",

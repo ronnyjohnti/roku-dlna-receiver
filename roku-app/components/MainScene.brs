@@ -74,10 +74,13 @@ sub startPlayback(mediaUrl as String, mediaTitle as String, streamFmt as String,
     m.isMediaLoaded = true
     m.lastReportedSec = -1
     m.statusLabel.text = "Carregando: " + content.title
+    m.infoLabel.text = content.title
     m.overlayBg.visible = true
 
     updateServerPlayerState("TRANSITIONING", 0, 0, "")
-    m.video.control = "stop"
+    if m.video.state <> "none" and m.video.state <> "stopped"
+        m.video.control = "stop"
+    end if
     m.video.content = content
     m.video.control = "play"
     m.video.setFocus(true)
@@ -151,6 +154,7 @@ sub onVideoStateChanged()
     vState = m.video.state
     curPos = Int(m.video.position)
     curDur = Int(m.video.duration)
+    print "[PLAYER] state="; vState; " pos="; curPos; " dur="; curDur; " err="; m.video.errorCode; " msg="; m.video.errorMsg
 
     if vState = "playing"
         m.overlayBg.visible = false

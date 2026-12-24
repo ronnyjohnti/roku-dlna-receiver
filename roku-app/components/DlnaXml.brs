@@ -68,11 +68,12 @@ end function
 
 function dlna_detectFormat(mediaUrl as String) as String
     lowerUrl = LCase(mediaUrl)
-    if Instr(1, lowerUrl, ".m3u8") > 0 or Instr(1, lowerUrl, "hls") > 0 then return "hls"
-    if Instr(1, lowerUrl, ".mpd") > 0 then return "dash"
-    if Instr(1, lowerUrl, ".mp4") > 0 or Instr(1, lowerUrl, ".m4v") > 0 or Instr(1, lowerUrl, ".mov") > 0 then return "mp4"
-    if Instr(1, lowerUrl, ".mkv") > 0 then return "mkv"
+    if Instr(1, lowerUrl, ".m3u8") > 0 or Instr(1, lowerUrl, "mpegurl") > 0 or Instr(1, lowerUrl, "/hls/") > 0 then return "hls"
+    if Instr(1, lowerUrl, ".mpd") > 0 or Instr(1, lowerUrl, "dash+xml") > 0 or Instr(1, lowerUrl, "dash%2bxml") > 0 then return "dash"
+    if Instr(1, lowerUrl, ".mp4") > 0 or Instr(1, lowerUrl, ".m4v") > 0 or Instr(1, lowerUrl, ".mov") > 0 or Instr(1, lowerUrl, "mime=video/mp4") > 0 or Instr(1, lowerUrl, "mime=video%2fmp4") > 0 then return "mp4"
+    if Instr(1, lowerUrl, ".mkv") > 0 or Instr(1, lowerUrl, "matroska") > 0 then return "mkv"
     if Instr(1, lowerUrl, ".ism") > 0 then return "ism"
+    if Instr(1, lowerUrl, "videoplayback") > 0 then return "mp4"
     return ""
 end function
 

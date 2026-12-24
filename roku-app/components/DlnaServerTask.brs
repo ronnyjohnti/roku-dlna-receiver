@@ -377,8 +377,12 @@ sub handleApiPlay(conn as Object, bodyText as String)
 
     labelTitle = mTitle
     if labelTitle = "" then labelTitle = "Stream recebido"
-    m.top.lastEventText = "API: " + labelTitle + " (" + mFmt + ")"
-    print "[API] Play: "; mUrl; " headers="; reqHdrs.Count()
+    if mFmt <> ""
+        m.top.lastEventText = labelTitle + " (" + UCase(mFmt) + ")"
+    else
+        m.top.lastEventText = labelTitle
+    end if
+    print "[API] Play title="; labelTitle; " fmt="; mFmt; " headers="; reqHdrs.Count()
 
     emitCommand("play", {
         url: mUrl
