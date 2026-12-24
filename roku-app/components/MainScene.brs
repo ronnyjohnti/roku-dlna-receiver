@@ -6,6 +6,7 @@ sub init()
     m.lastReportedSec = -1
     m.lastTransportState = "NO_MEDIA_PRESENT"
     m.isMediaLoaded = false
+    m.hadError = false
 
     m.video.observeField("state", "onVideoStateChanged")
     m.video.observeField("position", "onVideoPositionChanged")
@@ -72,6 +73,7 @@ sub startPlayback(mediaUrl as String, mediaTitle as String, streamFmt as String,
     end if
 
     m.isMediaLoaded = true
+    m.hadError = false
     m.lastReportedSec = -1
     m.statusLabel.text = "Carregando: " + content.title
     m.infoLabel.text = content.title
@@ -171,17 +173,20 @@ sub onVideoStateChanged()
             errMsg = errMsg + ": " + m.video.errorMsg
         end if
         m.statusLabel.text = errMsg
-        m.infoLabel.text = "Aguardando novo envio pelo DLNA..."
+        m.infoLabel.text = "Stream recusado (ex.: 403/IP bloqueado ou codec incompatível)."
         m.overlayBg.visible = true
         m.isMediaLoaded = false
+        m.hadError = true
         updateServerPlayerState("STOPPED", curPos, curDur, errMsg)
     else if vState = "finished"
         m.overlayBg.visible = true
         m.isMediaLoaded = false
-        if m.serverTask.serverStatus <> ""
-            m.statusLabel.text = m.serverTask.serverStatus
+        if not m.hadError
+            if m.serverTask.serverStatus <> ""
+                m.statusLabel.text = m.serverTask.serverStatus
+            end if
+            m.infoLabel.text = "Reprodução finalizada. Pronto para o próximo vídeo."
         end if
-        m.infoLabel.text = "Reprodução finalizada. Pronto para o próximo vídeo."
         updateServerPlayerState("STOPPED", 0, curDur, "")
     else if vState = "stopped"
         if not m.isMediaLoaded
