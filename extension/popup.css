@@ -91,6 +91,21 @@ label {
   margin: 6px 0 3px;
 }
 
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #e2e8f0;
+  margin: 4px 0 8px;
+  cursor: pointer;
+}
+
+.check-row input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
+
 input {
   width: 100%;
   padding: 8px 10px;

@@ -47,10 +47,12 @@ roku-dlna-receiver/
 │   │   ├── DlnaWebUi.brs         # Embedded HTTP remote control web UI
 │   │   └── DlnaXml.brs           # UPnP XML/SCPD builders & SOAP helpers
 │   └── images/                   # Focus icons & splash screens (HD/SD)
-├── extension/                    # Manifest V3 browser extension (Chrome/Firefox)
+├── extension/                    # Manifest V3 browser extension (Chrome/Firefox/Orion)
 │   ├── manifest.json
 │   ├── background.js             # webRequest stream sniffer + Roku API sender
-│   ├── popup.html / .css / .js   # Compact stream list & remote controls
+│   ├── content.js                # DOM <video> detector + floating Cast button
+│   ├── page_hook.js              # Passive fetch/XHR stream observer (iOS fallback)
+│   ├── popup.html / .css / .js   # Compact stream list, settings & remote controls
 │   └── icons/                    # Extension icons (16/48/128)
 ├── scripts/
 │   ├── package-roku.py           # Generates artwork & builds Roku dist zip
@@ -165,7 +167,13 @@ curl -X POST "http://<ROKU_IP>:8200/api/control" \
 
 ## Browser Extension (Laptop / Firefox Android / Orion iOS)
 
-The `extension/` folder contains a zero-dependency **Manifest V3** extension that captures `.m3u8`, `.mp4`, `.mpd`, `.mkv`, and `.webm` streams (including inside `<iframe>`) along with their `Referer` and `User-Agent`, then sends them directly to `POST http://<ROKU_IP>:8200/api/play` (avoiding page CORS and Mixed Content blocks).
+The `extension/` folder contains a zero-dependency **Manifest V3** extension (`v1.1.0`) that detects `.m3u8`, `.mp4`, `.mpd`, `.mkv`, and `.webm` streams (including inside `<iframe>`) through three complementary layers:
+
+1. **`webRequest`** header/MIME inspection (desktop Chrome/Edge/Brave/Firefox).
+2. **DOM `<video>` / `<source>` scanning** (`all_frames: true`).
+3. **Passive `fetch` / `XMLHttpRequest` observer** (`page_hook.js`) — catches streams on WebKit/mobile browsers such as **Orion iOS** where `webRequest` may not fire for native video requests.
+
+It also displays a **floating Cast button** in the top-right corner of `<video>` elements whenever the video is **not** in fullscreen (toggleable in the extension settings). All requests are sent from the background script directly to `POST http://<ROKU_IP>:8200/api/play`, avoiding page CORS and Mixed Content blocks.
 
 ### Build packages
 
@@ -175,7 +183,7 @@ python3 scripts/package-extension.py
 
 This creates:
 - `dist/roku-dlna-extension-chrome.zip` (Chrome, Edge, Brave, Kiwi, Orion)
-- `dist/roku-dlna-extension-firefox.zip` (Firefox Desktop & Firefox Android)
+- `dist/roku-dlna-extension-firefox.zip` (Firefox Desktop, Firefox Android — also recommended to try on Orion iOS if `service_worker` behaves inconsistently)
 
 ### Load unpacked in Chrome / Edge / Brave
 

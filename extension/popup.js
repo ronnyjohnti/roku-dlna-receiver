@@ -100,9 +100,14 @@ async function init() {
   activeTab = tabs[0] || null;
 
   const settingsRes = await sendMsg({ type: "getSettings" });
-  const settings = (settingsRes && settingsRes.settings) || { rokuIp: "", rokuPort: 8200 };
+  const settings = (settingsRes && settingsRes.settings) || {
+    rokuIp: "",
+    rokuPort: 8200,
+    showOverlayButton: true,
+  };
   $("rokuIp").value = settings.rokuIp || "";
   $("rokuPort").value = settings.rokuPort || 8200;
+  $("showOverlayButton").checked = settings.showOverlayButton !== false;
   if (!settings.rokuIp) {
     $("settingsPanel").classList.remove("hidden");
   }
@@ -116,6 +121,7 @@ async function init() {
       type: "saveSettings",
       rokuIp: $("rokuIp").value,
       rokuPort: $("rokuPort").value,
+      showOverlayButton: $("showOverlayButton").checked,
     });
     if (res && res.ok) {
       $("settingsPanel").classList.add("hidden");

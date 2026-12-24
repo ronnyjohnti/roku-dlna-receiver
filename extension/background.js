@@ -142,10 +142,15 @@ api.tabs.onUpdated.addListener((tabId, changeInfo) => {
 });
 
 async function getSettings() {
-  const data = await api.storage.local.get({ rokuIp: "", rokuPort: 8200 });
+  const data = await api.storage.local.get({
+    rokuIp: "",
+    rokuPort: 8200,
+    showOverlayButton: true,
+  });
   return {
     rokuIp: String(data.rokuIp || "").trim(),
     rokuPort: Number(data.rokuPort) || 8200,
+    showOverlayButton: data.showOverlayButton !== false,
   };
 }
 
@@ -163,7 +168,9 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
   }
 }
 
-async function handleMessage(msg) {
+async function handleMessage(msg, sender) {
+  const senderTabId = sender && sender.tab && typeof sender.tab.id === "number" ? sender.tab.id : -1;
+
   switch (msg.type) {
     case "getSettings":
       return { ok: true, settings: await getSettings() };
@@ -172,8 +179,34 @@ async function handleMessage(msg) {
       const rokuIp = String(msg.rokuIp || "").trim();
       const portNum = Number.parseInt(String(msg.rokuPort || "8200"), 10);
       const rokuPort = Number.isFinite(portNum) && portNum > 0 && portNum <= 65535 ? portNum : 8200;
-      await api.storage.local.set({ rokuIp, rokuPort });
-      return { ok: true, settings: { rokuIp, rokuPort } };
+      const showOverlayButton = msg.showOverlayButton !== false;
+      await api.storage.local.set({ rokuIp, rokuPort, showOverlayButton });
+      return { ok: true, settings: { rokuIp, rokuPort, showOverlayButton } };
+    }
+
+    case "registerStream": {
+      const targetTabId = typeof msg.tabId === "number" ? msg.tabId : senderTabId;
+      if (targetTabId >= 0 && msg.url) {
+        addStream(targetTabId, {
+          url: msg.url,
+          format: msg.format || detectFormat(msg.url),
+          referer: msg.referer || (sender && sender.url) || "",
+          userAgent: msg.userAgent || "",
+          title: msg.title || (sender && sender.tab && sender.tab.title) || "",
+        });
+      }
+      return { ok: true };
+    }
+
+    case "getBestStream": {
+      const targetTabId = typeof msg.tabId === "number" ? msg.tabId : senderTabId;
+      const list = tabStreams.get(targetTabId) || [];
+      if (list.length === 0) return { ok: false, stream: null };
+      const best =
+        list.find((s) => s.format === "hls" || s.format === "dash") ||
+        list.find((s) => s.format === "mp4" || s.format === "mkv") ||
+        list[0];
+      return { ok: true, stream: best };
     }
 
     case "getStreams": {
@@ -248,8 +281,8 @@ async function handleMessage(msg) {
   }
 }
 
-api.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  handleMessage(msg)
+api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  handleMessage(msg, sender)
     .then(sendResponse)
     .catch((err) => sendResponse({ ok: false, error: String(err && err.message ? err.message : err) }));
   return true;

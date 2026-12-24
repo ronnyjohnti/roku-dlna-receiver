@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Roku DLNA Receiver Cast",
-  "version": "1.0.0",
-  "description": "Detect HTTP/HLS/MP4/DASH video streams on the current tab and cast them directly to Roku DLNA Receiver.",
+  "version": "1.1.0",
+  "description": "Detect HTTP/HLS/MP4/DASH video streams on the current tab (via webRequest, DOM, and fetch/XHR hooks) and cast them directly to Roku DLNA Receiver with an inline Cast button.",
   "permissions": [
     "webRequest",
     "storage",
@@ -15,6 +15,30 @@
   "background": {
     "service_worker": "background.js"
   },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "page_hook.js"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ],
   "action": {
     "default_title": "Cast to Roku DLNA Receiver",
     "default_popup": "popup.html",
