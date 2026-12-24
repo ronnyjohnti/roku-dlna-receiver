@@ -45,7 +45,7 @@ sub onServerEventChanged()
     end if
 end sub
 
-sub startPlayback(mediaUrl as String, mediaTitle as String, streamFmt as String, subUrl as String)
+sub startPlayback(mediaUrl as String, mediaTitle as String, streamFmt as String, subUrl as String, reqHeaders as Object)
     if mediaUrl = "" then return
 
     content = CreateObject("roSGNode", "ContentNode")
@@ -65,6 +65,10 @@ sub startPlayback(mediaUrl as String, mediaTitle as String, streamFmt as String,
         content.SubtitleConfig = {
             TrackName: subUrl
         }
+    end if
+
+    if reqHeaders <> invalid and reqHeaders.Count() > 0
+        content.HttpHeaders = reqHeaders
     end if
 
     m.isMediaLoaded = true
@@ -90,8 +94,15 @@ sub onLaunchParamsChanged()
     if params.DoesExist("format") and params.format <> invalid then mFmt = params.format
     mSub = ""
     if params.DoesExist("subtitle") and params.subtitle <> invalid then mSub = params.subtitle
+    reqHdrs = []
+    if params.DoesExist("referer") and params.referer <> invalid and params.referer <> ""
+        reqHdrs.Push("Referer: " + params.referer)
+    end if
+    if params.DoesExist("userAgent") and params.userAgent <> invalid and params.userAgent <> ""
+        reqHdrs.Push("User-Agent: " + params.userAgent)
+    end if
 
-    startPlayback(mUrl, mTitle, mFmt, mSub)
+    startPlayback(mUrl, mTitle, mFmt, mSub, reqHdrs)
 end sub
 
 sub onMediaCommandChanged()
@@ -109,7 +120,9 @@ sub onMediaCommandChanged()
             if cmd.DoesExist("format") and cmd.format <> invalid then mFmt = cmd.format
             mSub = ""
             if cmd.DoesExist("subtitle") and cmd.subtitle <> invalid then mSub = cmd.subtitle
-            startPlayback(mUrl, mTitle, mFmt, mSub)
+            reqHdrs = invalid
+            if cmd.DoesExist("httpHeaders") and cmd.httpHeaders <> invalid then reqHdrs = cmd.httpHeaders
+            startPlayback(mUrl, mTitle, mFmt, mSub, reqHdrs)
         else if m.video.state = "paused"
             m.video.control = "resume"
         end if

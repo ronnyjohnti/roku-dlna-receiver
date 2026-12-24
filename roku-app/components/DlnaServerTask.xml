@@ -10,5 +10,6 @@
     <field id="playerState" type="assocarray" />
   </interface>
   <script type="text/brightscript" uri="pkg:/components/DlnaXml.brs" />
+  <script type="text/brightscript" uri="pkg:/components/DlnaWebUi.brs" />
   <script type="text/brightscript" uri="pkg:/components/DlnaServerTask.brs" />
 </component>

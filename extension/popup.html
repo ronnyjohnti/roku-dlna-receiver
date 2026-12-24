@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Roku DLNA Receiver Cast</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="header">
+    <div>
+      <h1>Roku DLNA Cast</h1>
+      <span id="connBadge" class="badge offline">Offline</span>
+    </div>
+    <button id="toggleSettings" class="icon-btn" title="Configurar IP da Roku">⚙</button>
+  </header>
+
+  <section id="settingsPanel" class="card hidden">
+    <label for="rokuIp">IP da TV Roku</label>
+    <input id="rokuIp" type="text" placeholder="Ex.: 192.168.1.50">
+    <label for="rokuPort">Porta</label>
+    <input id="rokuPort" type="number" min="1" max="65535" value="8200">
+    <button id="saveSettings" class="btn primary full">Salvar</button>
+  </section>
+
+  <section class="card">
+    <div class="section-head">
+      <span>Streams detectados</span>
+      <button id="clearBtn" class="link-btn">Limpar</button>
+    </div>
+    <div id="streamsList" class="streams"></div>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>Colar URL manualmente</summary>
+      <input id="manualUrl" type="url" placeholder="https://.../video.m3u8">
+      <button id="manualCast" class="btn primary full">Transmitir URL</button>
+    </details>
+  </section>
+
+  <section class="card controls">
+    <button data-action="seek" data-delta="-15">-15s</button>
+    <button data-action="pause">Pausar</button>
+    <button data-action="resume">Retomar</button>
+    <button data-action="seek" data-delta="15">+15s</button>
+    <button data-action="stop" class="danger">Parar</button>
+  </section>
+
+  <p id="toast" class="toast"></p>
+  <script src="popup.js"></script>
+</body>
+</html>

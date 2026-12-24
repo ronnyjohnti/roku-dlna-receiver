@@ -301,6 +301,128 @@ sub handleSoapControl(conn as Object, pathText as String, headers as Object, bod
     sendHttpRaw(conn, "HTTP/1.1 500 Internal Server Error", xmlMime, dlna_buildSoapFault(401, "Invalid Action: " + actionName), invalid)
 end sub
 
+function corsHeaders() as Object
+    return {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Allow-Private-Network": "true"
+    }
+end function
+
+function escapeJsonStr(textVal as String) as String
+    out = textVal
+    out = out.Replace("\", "\\")
+    out = out.Replace(Chr(34), "\" + Chr(34))
+    out = out.Replace(Chr(13), "\r")
+    out = out.Replace(Chr(10), "\n")
+    return out
+end function
+
+function buildStatusJson() as String
+    snap = getPlayerStateSnapshot()
+    q = Chr(34)
+    return "{" + q + "friendlyName" + q + ":" + q + escapeJsonStr(m.top.friendlyName) + q + "," + q + "transportState" + q + ":" + q + escapeJsonStr(snap.transportState) + q + "," + q + "currentUri" + q + ":" + q + escapeJsonStr(m.state.currentUri) + q + "," + q + "title" + q + ":" + q + escapeJsonStr(m.state.title) + q + "," + q + "format" + q + ":" + q + escapeJsonStr(m.state.format) + q + "," + q + "position" + q + ":" + snap.position.ToStr() + "," + q + "duration" + q + ":" + snap.duration.ToStr() + "}"
+end function
+
+sub handleApiPlay(conn as Object, bodyText as String)
+    jsonMime = "application/json; charset=utf-8"
+    payload = ParseJson(bodyText)
+    if payload = invalid or type(payload) <> "roAssociativeArray" or not payload.DoesExist("url")
+        sendHttpRaw(conn, "HTTP/1.1 400 Bad Request", jsonMime, "{" + Chr(34) + "error" + Chr(34) + ":" + Chr(34) + "Missing url" + Chr(34) + "}", corsHeaders())
+        return
+    end if
+
+    mUrl = ""
+    if payload.url <> invalid then mUrl = payload.url.ToStr().Trim()
+    lowerUrl = LCase(mUrl)
+    if not (lowerUrl.StartsWith("http://") or lowerUrl.StartsWith("https://"))
+        sendHttpRaw(conn, "HTTP/1.1 400 Bad Request", jsonMime, "{" + Chr(34) + "error" + Chr(34) + ":" + Chr(34) + "Only http/https URLs supported" + Chr(34) + "}", corsHeaders())
+        return
+    end if
+
+    mTitle = ""
+    if payload.DoesExist("title") and payload.title <> invalid then mTitle = payload.title.ToStr().Trim()
+    mSub = ""
+    if payload.DoesExist("subtitle") and payload.subtitle <> invalid then mSub = payload.subtitle.ToStr().Trim()
+    mFmt = ""
+    if payload.DoesExist("format") and payload.format <> invalid then mFmt = payload.format.ToStr().Trim()
+    if mFmt = "" then mFmt = dlna_detectFormat(mUrl)
+
+    reqHdrs = []
+    if payload.DoesExist("referer") and payload.referer <> invalid
+        refVal = payload.referer.ToStr().Trim()
+        if refVal <> "" then reqHdrs.Push("Referer: " + refVal)
+    end if
+    if payload.DoesExist("userAgent") and payload.userAgent <> invalid
+        uaVal = payload.userAgent.ToStr().Trim()
+        if uaVal <> "" then reqHdrs.Push("User-Agent: " + uaVal)
+    end if
+    if payload.DoesExist("headers") and payload.headers <> invalid and type(payload.headers) = "roArray"
+        for each hLine in payload.headers
+            if hLine <> invalid
+                cleanLine = hLine.ToStr().Trim()
+                if cleanLine <> "" then reqHdrs.Push(cleanLine)
+            end if
+        end for
+    end if
+
+    m.state.currentUri = mUrl
+    m.state.currentMeta = ""
+    m.state.title = mTitle
+    m.state.subtitleUrl = mSub
+    m.state.format = mFmt
+    m.state.transportState = "TRANSITIONING"
+    m.state.transportStatus = "OK"
+
+    labelTitle = mTitle
+    if labelTitle = "" then labelTitle = "Stream recebido"
+    m.top.lastEventText = "API: " + labelTitle + " (" + mFmt + ")"
+    print "[API] Play: "; mUrl; " headers="; reqHdrs.Count()
+
+    emitCommand("play", {
+        url: mUrl
+        title: mTitle
+        format: mFmt
+        subtitle: mSub
+        httpHeaders: reqHdrs
+    })
+    sendHttpRaw(conn, "HTTP/1.1 200 OK", jsonMime, "{" + Chr(34) + "ok" + Chr(34) + ":true}", corsHeaders())
+end sub
+
+sub handleApiControl(conn as Object, bodyText as String)
+    jsonMime = "application/json; charset=utf-8"
+    payload = ParseJson(bodyText)
+    if payload = invalid or type(payload) <> "roAssociativeArray" or not payload.DoesExist("action")
+        sendHttpRaw(conn, "HTTP/1.1 400 Bad Request", jsonMime, "{" + Chr(34) + "error" + Chr(34) + ":" + Chr(34) + "Missing action" + Chr(34) + "}", corsHeaders())
+        return
+    end if
+
+    act = LCase(payload.action.ToStr().Trim())
+    if act = "pause"
+        emitCommand("pause", invalid)
+        m.state.transportState = "PAUSED_PLAYBACK"
+    else if act = "resume" or act = "play"
+        emitCommand("resume", invalid)
+        m.state.transportState = "PLAYING"
+    else if act = "stop"
+        emitCommand("stop", invalid)
+        m.state.transportState = "STOPPED"
+    else if act = "seek"
+        secVal = 0
+        if payload.DoesExist("targetSec") and payload.targetSec <> invalid
+            secVal = Int(payload.targetSec)
+        end if
+        if secVal < 0 then secVal = 0
+        emitCommand("seek", { targetSec: secVal })
+    else
+        sendHttpRaw(conn, "HTTP/1.1 400 Bad Request", jsonMime, "{" + Chr(34) + "error" + Chr(34) + ":" + Chr(34) + "Unknown action" + Chr(34) + "}", corsHeaders())
+        return
+    end if
+
+    sendHttpRaw(conn, "HTTP/1.1 200 OK", jsonMime, "{" + Chr(34) + "ok" + Chr(34) + ":true}", corsHeaders())
+end sub
+
 sub handleHttpRequest(conn as Object, rawHead as String, bodyText as String, descXml as String, avtScpd as String, rcScpd as String, cmScpd as String)
     crlf = Chr(13) + Chr(10)
     firstEnd = Instr(1, rawHead, crlf)
@@ -326,7 +448,15 @@ sub handleHttpRequest(conn as Object, rawHead as String, bodyText as String, des
     headers = parseHeaders(rawHead)
     xmlMime = "text/xml; charset=" + Chr(34) + "utf-8" + Chr(34)
 
-    if pathText = "/description.xml"
+    if methodName = "OPTIONS" and (pathText.StartsWith("/api/") or pathText = "/status")
+        sendHttpRaw(conn, "HTTP/1.1 204 No Content", "", "", corsHeaders())
+    else if (pathText = "/" or pathText = "/web") and methodName = "GET"
+        sendHttpRaw(conn, "HTTP/1.1 200 OK", "text/html; charset=utf-8", dlna_buildWebUiHtml(), invalid)
+    else if pathText = "/api/play" and methodName = "POST"
+        handleApiPlay(conn, bodyText)
+    else if pathText = "/api/control" and methodName = "POST"
+        handleApiControl(conn, bodyText)
+    else if pathText = "/description.xml"
         sendHttpRaw(conn, "HTTP/1.1 200 OK", xmlMime, descXml, invalid)
     else if pathText = "/scpd/avtransport.xml"
         sendHttpRaw(conn, "HTTP/1.1 200 OK", xmlMime, avtScpd, invalid)
@@ -335,16 +465,7 @@ sub handleHttpRequest(conn as Object, rawHead as String, bodyText as String, des
     else if pathText = "/scpd/connectionmanager.xml"
         sendHttpRaw(conn, "HTTP/1.1 200 OK", xmlMime, cmScpd, invalid)
     else if pathText = "/status"
-        snap = getPlayerStateSnapshot()
-        statusJson = FormatJson({
-            friendlyName: m.top.friendlyName
-            transportState: snap.transportState
-            currentUri: m.state.currentUri
-            format: m.state.format
-            position: snap.position
-            duration: snap.duration
-        })
-        sendHttpRaw(conn, "HTTP/1.1 200 OK", "application/json; charset=utf-8", statusJson, invalid)
+        sendHttpRaw(conn, "HTTP/1.1 200 OK", "application/json; charset=utf-8", buildStatusJson(), corsHeaders())
     else if pathText.StartsWith("/event/")
         if methodName = "SUBSCRIBE"
             sidVal = "uuid:sub-12345678-1234-4123-8123-1234567890ab"
