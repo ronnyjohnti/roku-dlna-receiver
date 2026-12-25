@@ -12,7 +12,38 @@
   let lastLocalStream = null;
   let lastCastAt = 0;
   let castInFlight = false;
-  const trackedVideos = new Map(); // video -> { host, btn, toast, hideTimer }
+  const trackedVideos = new Map(); // video -> { host, btn, airplayBtn, toast, hideTimer }
+
+  function isAppleSystem() {
+    const ua = navigator.userAgent || "";
+    const plat = navigator.platform || "";
+    if (/iPhone|iPad|iPod|Macintosh|Mac OS X/i.test(ua)) return true;
+    if (/Mac|iPhone|iPad|iPod/i.test(plat)) return true;
+    return false;
+  }
+
+  function supportsAirPlay(video) {
+    return isAppleSystem() && video && typeof video.webkitShowPlaybackTargetPicker === "function";
+  }
+
+  function allowAirPlay(video) {
+    if (!isAppleSystem() || !video) return;
+    try {
+      if (video.getAttribute("x-webkit-airplay") === "deny") {
+        video.setAttribute("x-webkit-airplay", "allow");
+      } else if (!video.hasAttribute("x-webkit-airplay")) {
+        video.setAttribute("x-webkit-airplay", "allow");
+      }
+      if (video.hasAttribute("disableRemotePlayback")) {
+        video.removeAttribute("disableRemotePlayback");
+      }
+      if ("disableRemotePlayback" in video && video.disableRemotePlayback) {
+        video.disableRemotePlayback = false;
+      }
+    } catch {
+      // Ignore restricted attributes.
+    }
+  }
 
   function isFullscreen() {
     if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement) {
@@ -246,10 +277,23 @@
       '<line x1="2" y1="20" x2="2.01" y2="20"/>' +
       "</svg>";
 
+    let airplayBtn = null;
+    if (supportsAirPlay(video)) {
+      airplayBtn = document.createElement("button");
+      airplayBtn.type = "button";
+      airplayBtn.title = "AirPlay";
+      airplayBtn.setAttribute("aria-label", "Transmitir via AirPlay");
+      airplayBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1"/>' +
+        '<polygon points="12 15 17 21 7 21 12 15" fill="currentColor" stroke="none"/>' +
+        "</svg>";
+    }
+
     const toast = document.createElement("span");
     toast.className = "toast";
 
-    const entry = { host, btn, toast, hideTimer: null };
+    const entry = { host, btn, airplayBtn, toast, hideTimer: null };
 
     btn.addEventListener("click", (ev) => {
       ev.preventDefault();
@@ -262,6 +306,23 @@
     });
 
     wrap.appendChild(btn);
+    if (airplayBtn) {
+      airplayBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        allowAirPlay(video);
+        try {
+          video.webkitShowPlaybackTargetPicker();
+        } catch {
+          showToast(entry, "AirPlay indisponível neste vídeo.", true);
+        }
+      });
+      airplayBtn.addEventListener("pointerdown", (ev) => {
+        ev.stopPropagation();
+      });
+      wrap.appendChild(airplayBtn);
+    }
     wrap.appendChild(toast);
     shadow.appendChild(style);
     shadow.appendChild(wrap);
@@ -271,6 +332,7 @@
 
   function attachVideo(video) {
     if (!video || trackedVideos.has(video)) return;
+    allowAirPlay(video);
     const entry = createOverlay(video);
     trackedVideos.set(video, entry);
 
